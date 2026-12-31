@@ -91,7 +91,7 @@ details{border-bottom:1px solid var(--line);padding:13px 0}summary{font-weight:6
 .rang{width:100%;border:0;background:none;text-align:left;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,1fr);gap:4px 14px;padding:12px 16px;font-size:15px;align-items:center}
 .rang:hover{background:#FAFAFD}.rang>span:nth-child(2){text-align:right}.rang small{display:block;font-size:13px;color:var(--soft)}
 .rang:focus-visible{outline-offset:-3px}.etat{justify-self:end;font-size:13px;font-weight:700;border-radius:8px;padding:4px 8px;background:#E9EBF5;text-align:right}
-.etat.recu{background:#DFF1E7;color:#0F5636}.etat.echec,.etat.retard{background:var(--gold);color:var(--ink)}
+.etat.recu{background:#DFF1E7;color:#0F5636}.etat.echec,.etat.retard,.etat.conteste{background:var(--gold);color:var(--ink)}
 .detail{padding:4px 16px 16px;display:grid;gap:12px;background:#FAFAFD}.actions{display:flex;flex-wrap:wrap;gap:8px}
 .barre{display:grid;gap:5px;font-size:15px}.barre>span{display:flex;justify-content:space-between;gap:12px}.barre i{display:block;height:12px;background:var(--line);border-radius:4px;overflow:hidden}.barre i i{background:var(--blue);height:100%;border-radius:0 4px 4px 0}
 .nu i{background:none}

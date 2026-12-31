@@ -2,15 +2,16 @@
 // attente > controle > versement > recu
 // versement > retard > recu      versement > echec > rembourse (ou nouvel essai)
 // attente > annule
+// recu > conteste > recu (contestation gagnée) ou perdu (la banque a rendu l'argent au client)
 {
 const B = BYMBS;
 const noter = (t, etat, a, note) => { t.etat = etat; t.journal.push({ etat, a, ...(note && { note }) }); };
 
 B.moteur = {
   EN_COURS: ['controle', 'versement', 'retard'],
-  creer({ id, devis, proche, courriel, scenario }, maintenant) {
+  creer({ id, devis, proche, courriel, scenario, moyen = 'interac' }, maintenant) {
     const t = { id, montant: devis.montant, pays: devis.pays, devise: devis.devise, marche: devis.marche, taux: devis.taux,
-      recu: devis.recu, expire: devis.expire, op: proche.op, numero: proche.numero, titulaire: proche.titulaire, courriel, scenario, journal: [] };
+      recu: devis.recu, expire: devis.expire, op: proche.op, numero: proche.numero, titulaire: proche.titulaire, courriel, scenario, moyen, journal: [] };
     noter(t, 'attente', maintenant);
     return t;
   },
@@ -51,6 +52,15 @@ B.moteur = {
   rembourser(t, maintenant) {
     if (t.etat !== 'echec' && t.etat !== 'retard') return false;
     noter(t, 'rembourse', maintenant); return true;
+  },
+  // Contestation : le client demande à sa banque de reprendre un paiement par carte, alors que le proche a déjà reçu l'argent.
+  contester(t, maintenant) {
+    if (t.etat !== 'recu' || !B.moyenDe(t).contestable) return false;
+    noter(t, 'conteste', maintenant); return true;
+  },
+  trancher(t, gagnee, maintenant) {
+    if (t.etat !== 'conteste') return false;
+    noter(t, gagnee ? 'recu' : 'perdu', maintenant, gagnee ? 'Contestation gagnée' : 'La banque a rendu l’argent au client.'); return true;
   }
 };
 }

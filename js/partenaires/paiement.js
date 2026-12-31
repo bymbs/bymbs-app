@@ -1,11 +1,17 @@
-// EMPLACEMENT 1 : ENCAISSEMENT AU CANADA (Interac)
+// EMPLACEMENT 1 : ENCAISSEMENT AU CANADA (carte bancaire, Apple Pay, Interac)
 // Aujourd'hui : simulé. Plus tard : garder ces fonctions et leurs réponses,
 // et remplacer leur contenu par un appel au serveur ByMBS.
 // Le serveur parle au partenaire. Aucune clé secrète ne doit se trouver ici.
+// Le numéro de carte se saisit chez le prestataire de paiement : ByMBS ne le voit pas et ne le garde pas.
 BYMBS.paiement = {
-  nom: 'Interac (simulé)',
-  // Envoie une demande de paiement au client. Réponse : { reference }
-  async demander(transfert) { return { reference: 'DEMO-PAI-' + transfert.id }; },
-  // Rend l'argent au client. Réponse : { reference }
+  nom: 'Carte, Apple Pay et Interac (simulés)',
+  // Réponse : { statut, reference } avec statut =
+  // 'paye' (carte, Apple Pay), 'refuse' (rien n'est débité) ou 'attente' (demande Interac à accepter)
+  async demander(transfert) {
+    if (transfert.moyen === 'interac') return { statut: 'attente', reference: 'DEMO-PAI-' + transfert.id };
+    if (transfert.scenario === 'refus') return { statut: 'refuse' };
+    return { statut: 'paye', reference: 'DEMO-PAI-' + transfert.id };
+  },
+  // Rend l'argent au client, par le même moyen. Réponse : { reference }
   async rembourser(transfert) { return { reference: 'DEMO-REM-' + transfert.id }; }
 };

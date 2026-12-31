@@ -16,6 +16,16 @@ BYMBS.config = {
   alerteReserve: 0.5           // alerte quand il reste moins de 50 %
 };
 
+// Moyens de paiement, dans l'ordre où ils sont proposés. Le premier est choisi d'avance.
+// rendu = où va l'argent en cas de remboursement. contestable = le client peut contester auprès de sa banque.
+BYMBS.moyens = {
+  carte: { nom: 'Carte bancaire', note: 'Crédit ou débit', par: 'par carte', rendu: 'Sur la carte utilisée pour payer', contestable: true },
+  apple: { nom: 'Apple Pay', note: 'Sur appareil Apple', par: 'avec Apple Pay', rendu: 'Sur la carte utilisée avec Apple Pay', contestable: true },
+  interac: { nom: 'Virement Interac', note: 'Depuis votre banque canadienne', par: 'par Interac', rendu: 'Par Interac', contestable: false }
+};
+// Les transferts enregistrés avant l'arrivée de la carte étaient tous payés par Interac.
+BYMBS.moyenDe = t => BYMBS.moyens[t.moyen] || BYMBS.moyens.interac;
+
 BYMBS.monnaies = {
   XOF: { nom: 'FCFA', long: 'Franc CFA, Afrique de l’Ouest' },
   XAF: { nom: 'FCFA', long: 'Franc CFA, Afrique centrale' },

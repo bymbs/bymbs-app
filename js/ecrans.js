@@ -16,7 +16,7 @@ const haut = (retour, milieu) => `<div class="haut"><button type="button" class=
 const lignes = l => `<dl class="lignes">${l.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
 const page = (corps, pied = '') => `<main>${corps}</main>${pied && `<div class="pied">${pied}</div>`}`;
 const h1 = t => `<h1 tabindex="-1">${t}</h1>`;
-const ETATS = B.ETATS = { attente: 'À payer', annule: 'Annulé', controle: 'En contrôle', versement: 'En route', retard: 'Retardé', recu: 'Reçu', echec: 'À régler', rembourse: 'Remboursement lancé' };
+const ETATS = B.ETATS = { attente: 'À payer', annule: 'Annulé', controle: 'En contrôle', versement: 'En route', retard: 'Retardé', recu: 'Reçu', echec: 'À régler', rembourse: 'Remboursement lancé', conteste: 'Paiement contesté', perdu: 'Rendu par la banque' };
 const nomCourt = t => { const [a, ...b] = t.titulaire.split(' '); return B.prenom(a) + ' ' + b.join(' '); };
 B.nomCourt = nomCourt;
 
@@ -71,21 +71,26 @@ const E = B.ecrans = {
       <div class="or"><span>${esc(B.prenom(u.titulaire))} reçoit exactement</span><span class="gros">${R.argent(d.recu, d.devise)}</span><span>${u.op}, ${B.pays[u.pays].ind} ${R.ecrireNumero(u.numero, u.pays)}</span></div>
       ${lignes([['Titulaire du compte', esc(u.titulaire) + ', ' + B.pays[u.pays].nom], ['Taux, marge comprise', R.ecrireTaux(d.taux, d.devise)], ['Taux bloqué jusqu’à', heure(d.expire)], ['Arrivée visée après paiement', 'Moins d’une minute'], ['<b style="color:var(--ink)">Vous payez</b>', R.dollars(d.montant)]])}
       <div class="carte"><h2>Si le versement échoue</h2><p class="soft">Nous vous prévenons et vous récupérez vos ${R.dollars(d.montant)} en entier.</p></div>`,
-      bouton('aller', `Payer ${R.dollars(d.montant)} par Interac`, 'p', 'data-v="paiement"') + bouton('versMontant', 'Modifier le montant', 's'));
+      bouton('aller', `Payer ${R.dollars(d.montant)}`, 'p', 'data-v="paiement"') + bouton('versMontant', 'Modifier le montant', 's'));
   },
   paiement(u, D) {
-    const sc = [['normal', 'Tout va bien'], ['retard', 'Un retard'], ['echec', 'Un échec']];
-    return haut('versRecap', 'Paiement') + page(`${h1('Payez avec Virement Interac')}
-      <p>Vous recevrez une demande de <b>${R.dollars(u.devis.montant)}</b> à ${esc(D.compte.courriel)}. Vous l’acceptez dans l’application de votre banque. Nous ne voyons jamais vos codes.</p>
-      <p class="soft">Dans cette démo, aucun courriel n’est envoyé et aucune banque n’est contactée.</p>
-      <div class="scene"><b>Démo : que doit-il se passer ensuite ?</b><div class="grille t">${sc.map(([k, n]) => `<button type="button" class="choix" data-a="scenario" data-v="${k}" aria-pressed="${k === u.scenario}">${n}</button>`).join('')}</div></div>
-      ${lignes([['Carte bancaire', 'Bientôt']])}`, bouton('demander', 'Recevoir la demande', 'p'));
+    const m = B.moyens[u.moyen], mt = R.dollars(u.devis.montant), interac = u.moyen === 'interac';
+    const sc = [['normal', 'Tout va bien'], ...(interac ? [] : [['refus', 'Paiement refusé']]), ['retard', 'Un retard'], ['echec', 'Un échec']];
+    const choix = k => `<button type="button" class="choix g" data-a="choisirMoyen" data-v="${k}" aria-pressed="${k === u.moyen}">${B.moyens[k].nom}<span>${B.moyens[k].note}</span></button>`;
+    return haut('versRecap', 'Paiement') + page(`${h1('Comment <span class="nb">voulez-vous</span> payer ?')}
+      ${u.refus ? `<p role="alert" class="or"><b>Paiement refusé</b><span>Rien n’a été débité et rien n’a été envoyé. Réessayez ou choisissez un autre moyen.</span></p>` : ''}
+      <div class="grille">${choix('carte')}${choix('apple')}</div><div class="grille" style="grid-template-columns:1fr">${choix('interac')}</div>
+      ${interac ? `<p>Vous recevrez une demande de <b>${mt}</b> à ${esc(D.compte.courriel)}. Vous l’acceptez dans l’application de votre banque. Nous ne voyons jamais vos codes.</p>`
+        : `<div class="carte"><b>${u.moyen === 'carte' ? 'Carte de démonstration' : 'Apple Pay simulé'}</b><span>${u.moyen === 'carte' ? 'Aucun numéro à entrer. N’écrivez jamais votre vraie carte dans cette démo.' : 'Apple Pay ne s’ouvrira pas et aucune carte ne sera utilisée.'}</span></div><p class="soft petit">En vrai, une banque peut traiter un envoi payé par carte de crédit comme une avance de fonds, avec des frais et des intérêts. Une carte de débit évite en général cela.</p>`}
+      <p class="soft petit">Dans cette démo, aucune banque n’est contactée et aucun argent n’est débité.</p>
+      <div class="scene"><b>Démo : que doit-il se passer ensuite ?</b><div class="grille ${interac ? 't' : ''}">${sc.map(([k, n]) => `<button type="button" class="choix" data-a="scenario" data-v="${k}" aria-pressed="${k === u.scenario}">${n}</button>`).join('')}</div></div>`,
+      bouton('demander', interac ? 'Recevoir la demande' : `Payer ${mt} ${m.par}`, 'p'));
   },
   suivi(u, D) {
     const t = D.transferts.find(x => x.id === u.tx);
     if (!t) return haut('versTransferts', 'Suivi') + page(h1('Transfert introuvable'));
     const qui = esc(B.prenom(t.titulaire)), recu = R.argent(t.recu, t.devise), mt = R.dollars(t.montant), e = t.etat;
-    const titre = { attente: 'Acceptez la demande dans votre banque', annule: 'Demande annulée', controle: 'Paiement reçu, on vérifie', versement: `L’argent part vers ${qui}`, retard: 'C’est plus long que prévu', recu: `${qui} a reçu l’argent`, echec: 'Le versement n’est pas passé', rembourse: 'Remboursement lancé' }[e];
+    const titre = { attente: 'Acceptez la demande dans votre banque', annule: 'Demande annulée', controle: 'Paiement reçu, on vérifie', versement: `L’argent part vers ${qui}`, retard: 'C’est plus long que prévu', recu: `${qui} a reçu l’argent`, echec: 'Le versement n’est pas passé', rembourse: 'Remboursement lancé', conteste: 'Votre banque examine le paiement', perdu: 'Votre banque vous a rendu l’argent' }[e];
     let corps = '', pied = '';
     if (e === 'attente') {
       corps = `<ol class="carte" style="padding-left:38px"><li>Ouvrez le message reçu à ${esc(t.courriel)}.</li><li>Choisissez votre banque.</li><li>Acceptez la demande de ${mt}.</li></ol><p class="soft">Demande valable jusqu’à ${heure(t.expire)}.</p>`;
@@ -94,18 +99,19 @@ const E = B.ecrans = {
       corps = `<p>${esc(t.journal.at(-1).note || 'Vous avez annulé avant le paiement.')} Rien n’a été payé.</p>`;
     } else {
       if (e === 'echec') corps = `<p>Le compte ${t.op} de ${qui} a atteint son plafond. ${qui} n’a rien reçu.</p><div class="or"><b style="font-size:20px">Vos ${mt} sont toujours à vous</b><span>Choisissez la suite.</span></div>${bouton('autreNumero', 'Envoyer à un autre numéro', 'p')}${bouton('rembourser', `Récupérer ${mt}`)}`;
-      else if (e === 'rembourse') corps = `<div class="or"><b style="font-size:20px">Vous récupérez ${mt}</b><span>Par Interac, à ${esc(t.courriel)}. Le délai exact sera fixé avec le prestataire de paiement.</span></div>`;
+      else if (e === 'rembourse') corps = `<div class="or"><b style="font-size:20px">Vous récupérez ${mt}</b><span>${B.moyenDe(t).rendu}${t.moyen === 'carte' || t.moyen === 'apple' ? '' : `, à ${esc(t.courriel)}`}. Le délai exact sera fixé avec le prestataire de paiement.</span></div>`;
       else if (e === 'retard') corps = `<div class="or"><b>${t.op} tarde à confirmer</b><span>Votre argent n’est pas perdu. Vous n’avez rien à faire, nous suivons le dossier.</span></div>`;
+      else if (e === 'conteste' || e === 'perdu') corps = `<div class="or"><b>${e === 'conteste' ? `Vous avez contesté ${mt}` : `${mt} vous ont été rendus`}</b><span>${qui} a déjà reçu ${recu} sur ${t.op}. ${e === 'conteste' ? 'Votre banque décidera de la suite. Écrivez-nous si c’est une erreur.' : 'Le dossier est fermé.'}</span></div>`;
       else if (e === 'recu') corps = `<div class="or"><span>Reçu sur ${t.op}</span><span class="gros">${recu}</span></div>`;
       else corps = `<p class="soft">${recu} sur ${t.op}, ${B.pays[t.pays].nom}. Vous pouvez fermer cette page, l’envoi continue.</p>`;
       const vu = k => t.journal.findLast(j => j.etat === k), der = t.journal.findLastIndex(j => j.etat === 'controle'), apres = k => t.journal.slice(der).find(j => j.etat === k);
-      const rang = { controle: 1, versement: 3, retard: 3, echec: 3, rembourse: 3, recu: 4 }[e];
+      const rang = { controle: 1, versement: 3, retard: 3, echec: 3, rembourse: 3, recu: 4, conteste: 4, perdu: 4 }[e];
       const pas = [['Paiement reçu', t.paye], ['Contrôles de sécurité', apres('versement')?.a], [`Versement envoyé à ${t.op}`, apres('versement')?.a], [`Argent reçu par ${qui}`, apres('recu')?.a]];
       corps += `<ol class="etapes">${pas.map(([n, a], i) => { const rate = i === 3 && (e === 'echec' || e === 'rembourse'), c = i < rang ? 'fait' : rate ? 'non' : i === rang ? 'now' : ''; return `<li class="${c}"><div><b>${n}</b><span>${c === 'fait' ? heure(a) : rate ? 'Non versé' : c ? (e === 'retard' ? 'Plus long que prévu' : 'En cours') : 'À venir'}</span></div></li>`; }).join('')}${e === 'rembourse' ? `<li class="fait"><div><b>Remboursement lancé</b><span>${heure(vu('rembourse').a)}</span></div></li>` : ''}</ol>`;
       if (e === 'retard') pied = `<div class="scene">${bouton('debloquer', 'Démo : l’opérateur confirme')}</div>`;
     }
     if (e === 'recu' || e === 'annule' || e === 'rembourse') pied = bouton('renvoyer', e === 'recu' ? `Renvoyer à ${qui}` : 'Faire un nouvel envoi', 'p', `data-v="${t.id}"`);
-    corps += `<section><h2>Détails</h2>${lignes([['Référence', t.id], ['Destinataire', `${esc(t.titulaire)}, ${B.pays[t.pays].nom}`], ['Compte', `${t.op}, ${R.ecrireNumero(t.numero, t.pays)}`], ['Vous payez', mt], ['Taux', R.ecrireTaux(t.taux, t.devise)], ['Montant reçu', recu]])}</section>`;
+    corps += `<section><h2>Détails</h2>${lignes([['Référence', t.id], ['Destinataire', `${esc(t.titulaire)}, ${B.pays[t.pays].nom}`], ['Compte', `${t.op}, ${R.ecrireNumero(t.numero, t.pays)}`], ['Vous payez', mt], ['Moyen de paiement', B.moyenDe(t).nom], ['Taux', R.ecrireTaux(t.taux, t.devise)], ['Montant reçu', recu]])}</section>`;
     if (e === 'recu') corps += bouton('copier', u.copie || 'Copier le reçu', 's');
     return haut('versTransferts', 'Suivi') + page(`<div role="status">${h1(titre)}</div>${corps}`, pied);
   },
@@ -117,6 +123,7 @@ const E = B.ecrans = {
   aide(u, D) {
     const q = [['Le numéro n’est pas le bon', 'Écrivez-nous tout de suite. Si le versement n’est pas encore parti, nous essayons de l’arrêter. S’il est parti, nous contactons l’opérateur, sans garantie de récupération.'],
       ['L’argent n’est pas arrivé', 'Ouvrez le suivi : il indique l’étape en cours. En cas d’échec, vous choisissez un autre numéro ou un remboursement.'],
+      ['Comment puis-je payer ?', 'Par carte bancaire, avec Apple Pay ou par Virement Interac. Dans cette démo, les trois sont simulés.'],
       ['Comment gagnez-vous de l’argent ?', 'Notre marge est comprise dans le taux de change affiché avant chaque envoi. ByMBS n’ajoute rien à ce que vous payez.'],
       ['Est-ce que je peux envoyer du vrai argent ?', 'Non. ByMBS est en préparation et cette version sert seulement à montrer le parcours.']];
     return `<div class="tete">${B.logo}ByMBS</div>` + page(`${h1('Une question ? Écrivez-nous ici')}<p class="soft">L’assistant répond tout de suite. Vous pouvez demander une personne à tout moment.</p>${bouton('chat', D.nonLu ? 'Lire la nouvelle réponse' : 'Ouvrir la discussion', 'p')}<div>${q.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}</div>`);
@@ -130,7 +137,7 @@ const E = B.ecrans = {
       ${h ? '' : `<div class="grille" style="padding:0 16px;flex:none">${B.aide.RACCOURCIS.map(r => `<button type="button" class="choix" style="min-height:44px;font-size:14px" data-a="dire" data-v="${r}">${r}</button>`).join('')}</div>`}
       ${h === 'attente' ? `<div style="padding:0 16px;flex:none">${bouton('humainRepond', 'Démo : une personne répond', 's', 'style="width:100%;border-style:dashed"')}</div>` : ''}
       <form class="ecrire" data-f="dire"><input id="brouillon" data-i="brouillon" aria-label="Votre message" placeholder="Votre message" autocomplete="off" maxlength="500" value="${esc(u.brouillon)}"><button aria-label="Envoyer le message">${ic('aller')}</button></form>
-      <p class="soft" style="font-size:13px;text-align:center;padding:0 16px 12px;flex:none">Ne donnez jamais votre code secret mobile money.</p>`;
+      <p class="soft" style="font-size:13px;text-align:center;padding:0 16px 12px;flex:none">Ne donnez jamais votre code secret ni votre numéro de carte.</p>`;
   },
   compte(u, D) {
     const c = D.compte;
