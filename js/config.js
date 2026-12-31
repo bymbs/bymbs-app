@@ -5,7 +5,11 @@ var BYMBS = globalThis.BYMBS = globalThis.BYMBS || {};
 BYMBS.config = {
   // true = tout est simulé, aucun argent ne bouge.
   demo: true,
-  marge: 3,                    // en %, comprise dans le taux montré au client
+  // La grille de prix, par moyen de paiement.
+  // marges : en %, comprises dans le taux montré au client. Le taux change donc selon le moyen choisi.
+  marges: { interac: 2, apple: 2, visa: 3, carte: 4.5 },
+  // Frais fixes en $, ajoutés au montant envoyé et affichés avant le paiement.
+  frais: { interac: 0.99, apple: 1.3, visa: 1.3, carte: 1.3 },
   // Taux du marché FICTIFS, pour 1 $ canadien.
   marche: { XOF: 400, XAF: 400, GNF: 6200 },
   montantMin: 10,
@@ -19,9 +23,10 @@ BYMBS.config = {
 // Moyens de paiement, dans l'ordre où ils sont proposés. Le premier est choisi d'avance.
 // rendu = où va l'argent en cas de remboursement. contestable = le client peut contester auprès de sa banque.
 BYMBS.moyens = {
-  carte: { nom: 'Carte bancaire', note: 'Crédit ou débit', par: 'par carte', rendu: 'Sur la carte utilisée pour payer', contestable: true },
-  apple: { nom: 'Apple Pay', note: 'Sur appareil Apple', par: 'avec Apple Pay', rendu: 'Sur la carte utilisée avec Apple Pay', contestable: true },
-  interac: { nom: 'Virement Interac', note: 'Depuis votre banque canadienne', par: 'par Interac', rendu: 'Par Interac', contestable: false }
+  interac: { nom: 'Virement Interac', note: 'Depuis votre banque canadienne', par: 'par Virement Interac', rendu: 'Par Interac', contestable: false },
+  apple: { nom: 'Débit Interac avec Apple Pay', note: 'Votre carte de débit, sur un appareil Apple', par: 'avec Apple Pay', rendu: 'Sur la carte de débit utilisée avec Apple Pay', contestable: true },
+  visa: { nom: 'Visa Débit', note: 'Votre carte de débit', par: 'par Visa Débit', rendu: 'Sur la carte Visa Débit utilisée', contestable: true },
+  carte: { nom: 'Carte de crédit', note: 'Le moyen le plus cher', par: 'par carte de crédit', rendu: 'Sur la carte de crédit utilisée', contestable: true }
 };
 // Les transferts enregistrés avant l'arrivée de la carte étaient tous payés par Interac.
 BYMBS.moyenDe = t => BYMBS.moyens[t.moyen] || BYMBS.moyens.interac;

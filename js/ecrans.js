@@ -25,10 +25,10 @@ const E = B.ecrans = {
     const p = B.pays[u.pays];
     return `<div class="tete">${B.logo}ByMBS</div>` + page(`${h1('Combien <span class="nb">voulez-vous</span> envoyer ?')}
       <button type="button" class="carte choisir" data-a="aller" data-v="pays"><span><span class="soft petit">Pays de destination</span><b>${p.nom}</b></span><span class="lien">Changer</span></button>
-      <div class="duo"><div class="carte" style="border-radius:0;gap:2px"><label for="montant" class="soft">Vous payez</label><div class="saisie"><input id="montant" inputmode="decimal" autocomplete="off" value="${esc(u.montant)}" data-i="montant" aria-describedby="err"><b class="nb">$ CA</b></div></div>
+      <div class="duo"><div class="carte" style="border-radius:0;gap:2px"><label for="montant" class="soft">Vous envoyez</label><div class="saisie"><input id="montant" inputmode="decimal" autocomplete="off" value="${esc(u.montant)}" data-i="montant" aria-describedby="err"><b class="nb">$ CA</b></div></div>
       <div class="or"><span>Votre proche reçoit</span><span class="gros" data-o="recu"></span></div></div>
       <p id="err" class="bad" role="status" hidden></p><div data-o="lignes"></div>
-      <p class="soft petit">Notre marge est comprise dans ce taux et ByMBS n’ajoute rien. Votre banque ou un retrait en espèces ${p.a} peut avoir ses propres frais. Taux fictif.</p>`,
+      <p class="soft petit">Notre marge est comprise dans ce taux et les frais s’ajoutent au montant envoyé. Par Visa Débit ou carte de crédit, votre proche reçoit moins. Vous choisissez avant de payer. Votre banque ou un retrait en espèces ${p.a} peut avoir ses propres frais. Taux fictif.</p>`,
       bouton('versProche', 'Choisir qui reçoit', 'p', 'data-o="suite"'));
   },
   pays(u) {
@@ -65,23 +65,25 @@ const E = B.ecrans = {
       bouton('verifier', u.verif ? 'Vérification…' : 'Continuer', 'p', u.piece && u.selfie && !u.verif ? '' : 'disabled'));
   },
   recap(u) {
-    const d = u.devis;
+    const d = u.devis, frais = B.config.frais[u.moyen], total = R.dollars(R.total({ montant: d.montant, frais }));
     return haut('versDestinataire', 'Étape 3 sur 3') + page(`${h1('Tout est correct ?')}
       ${u.info ? `<p role="status" class="or">${esc(u.info)}</p>` : ''}
-      <div class="or"><span>${esc(B.prenom(u.titulaire))} reçoit exactement</span><span class="gros">${R.argent(d.recu, d.devise)}</span><span>${u.op}, ${B.pays[u.pays].ind} ${R.ecrireNumero(u.numero, u.pays)}</span></div>
-      ${lignes([['Titulaire du compte', esc(u.titulaire) + ', ' + B.pays[u.pays].nom], ['Taux, marge comprise', R.ecrireTaux(d.taux, d.devise)], ['Taux bloqué jusqu’à', heure(d.expire)], ['Arrivée visée après paiement', 'Moins d’une minute'], ['<b style="color:var(--ink)">Vous payez</b>', R.dollars(d.montant)]])}
-      <div class="carte"><h2>Si le versement échoue</h2><p class="soft">Nous vous prévenons et vous récupérez vos ${R.dollars(d.montant)} en entier.</p></div>`,
-      bouton('aller', `Payer ${R.dollars(d.montant)}`, 'p', 'data-v="paiement"') + bouton('versMontant', 'Modifier le montant', 's'));
+      <div class="or"><span>${esc(B.prenom(u.titulaire))} reçoit, si vous payez ${B.moyens[u.moyen].par}</span><span class="gros">${R.argent(d.recu, d.devise)}</span><span>${u.op}, ${B.pays[u.pays].ind} ${R.ecrireNumero(u.numero, u.pays)}</span></div>
+      ${lignes([['Titulaire du compte', esc(u.titulaire) + ', ' + B.pays[u.pays].nom], ['Taux, marge comprise', R.ecrireTaux(d.taux, d.devise)], ['Taux bloqué jusqu’à', heure(d.expire)], ['Arrivée visée après paiement', 'Moins d’une minute'], ['Vous envoyez', R.dollars(d.montant)], [`Frais ${B.moyens[u.moyen].par}`, R.dollars(frais)], ['<b style="color:var(--ink)">Total à payer</b>', total]])}
+      <p class="soft petit">À l’étape suivante, vous pouvez changer de moyen de paiement. Le taux, les frais et le montant reçu changent avec lui.</p>
+      <div class="carte"><h2>Si le versement échoue</h2><p class="soft">Nous vous prévenons et vous récupérez tout ce que vous avez payé, frais compris.</p></div>`,
+      bouton('aller', 'Choisir le paiement', 'p', 'data-v="paiement"') + bouton('versMontant', 'Modifier le montant', 's'));
   },
   paiement(u, D) {
-    const m = B.moyens[u.moyen], mt = R.dollars(u.devis.montant), interac = u.moyen === 'interac';
+    const m = B.moyens[u.moyen], d = u.devis, frais = B.config.frais[u.moyen], mt = R.dollars(R.total({ montant: d.montant, frais })), interac = u.moyen === 'interac';
     const sc = [['normal', 'Tout va bien'], ...(interac ? [] : [['refus', 'Paiement refusé']]), ['retard', 'Un retard'], ['echec', 'Un échec']];
-    const choix = k => `<button type="button" class="choix g" data-a="choisirMoyen" data-v="${k}" aria-pressed="${k === u.moyen}">${B.moyens[k].nom}<span>${B.moyens[k].note}</span></button>`;
+    const choix = k => `<button type="button" class="choix g" data-a="choisirMoyen" data-v="${k}" aria-pressed="${k === u.moyen}">${B.moyens[k].nom}<span>${B.moyens[k].note}</span><span>Frais : ${R.dollars(B.config.frais[k])}</span><span><b>${esc(B.prenom(u.titulaire))} reçoit ${(x => R.argent(x.recu, x.devise))(R.changerMoyen(d, k, D.reglages))}</b></span></button>`;
     return haut('versRecap', 'Paiement') + page(`${h1('Comment <span class="nb">voulez-vous</span> payer ?')}
       ${u.refus ? `<p role="alert" class="or"><b>Paiement refusé</b><span>Rien n’a été débité et rien n’a été envoyé. Réessayez ou choisissez un autre moyen.</span></p>` : ''}
-      <div class="grille">${choix('carte')}${choix('apple')}</div><div class="grille" style="grid-template-columns:1fr">${choix('interac')}</div>
+      <div class="grille">${Object.keys(B.moyens).map(choix).join('')}</div>
+      ${lignes([['Vous envoyez', R.dollars(d.montant)], [`Frais ${m.par}`, R.dollars(frais)], ['<b style="color:var(--ink)">Total à payer</b>', mt], ['Taux, marge comprise', R.ecrireTaux(d.taux, d.devise)], [`${esc(B.prenom(u.titulaire))} reçoit`, R.argent(d.recu, d.devise)]])}
       ${interac ? `<p>Vous recevrez une demande de <b>${mt}</b> à ${esc(D.compte.courriel)}. Vous l’acceptez dans l’application de votre banque. Nous ne voyons jamais vos codes.</p>`
-        : `<div class="carte"><b>${u.moyen === 'carte' ? 'Carte de démonstration' : 'Apple Pay simulé'}</b><span>${u.moyen === 'carte' ? 'Aucun numéro à entrer. N’écrivez jamais votre vraie carte dans cette démo.' : 'Apple Pay ne s’ouvrira pas et aucune carte ne sera utilisée.'}</span></div><p class="soft petit">En vrai, une banque peut traiter un envoi payé par carte de crédit comme une avance de fonds, avec des frais et des intérêts. Une carte de débit évite en général cela.</p>`}
+        : `<div class="carte"><b>${u.moyen === 'apple' ? 'Apple Pay simulé' : 'Carte de démonstration'}</b><span>${u.moyen === 'apple' ? 'Apple Pay ne s’ouvrira pas et aucune carte ne sera utilisée.' : 'Aucun numéro à entrer. N’écrivez jamais votre vraie carte dans cette démo.'}</span></div>${u.moyen !== 'carte' ? '' : `<p class="soft petit">En vrai, une banque peut traiter un envoi payé par carte de crédit comme une avance de fonds, avec des frais et des intérêts. Une carte de débit évite en général cela.</p>`}`}
       <p class="soft petit">Dans cette démo, aucune banque n’est contactée et aucun argent n’est débité.</p>
       <div class="scene"><b>Démo : que doit-il se passer ensuite ?</b><div class="grille ${interac ? 't' : ''}">${sc.map(([k, n]) => `<button type="button" class="choix" data-a="scenario" data-v="${k}" aria-pressed="${k === u.scenario}">${n}</button>`).join('')}</div></div>`,
       bouton('demander', interac ? 'Recevoir la demande' : `Payer ${mt} ${m.par}`, 'p'));
@@ -89,7 +91,7 @@ const E = B.ecrans = {
   suivi(u, D) {
     const t = D.transferts.find(x => x.id === u.tx);
     if (!t) return haut('versTransferts', 'Suivi') + page(h1('Transfert introuvable'));
-    const qui = esc(B.prenom(t.titulaire)), recu = R.argent(t.recu, t.devise), mt = R.dollars(t.montant), e = t.etat;
+    const qui = esc(B.prenom(t.titulaire)), recu = R.argent(t.recu, t.devise), mt = R.dollars(R.total(t)), e = t.etat;
     const titre = { attente: 'Acceptez la demande dans votre banque', annule: 'Demande annulée', controle: 'Paiement reçu, on vérifie', versement: `L’argent part vers ${qui}`, retard: 'C’est plus long que prévu', recu: `${qui} a reçu l’argent`, echec: 'Le versement n’est pas passé', rembourse: 'Remboursement lancé', conteste: 'Votre banque examine le paiement', perdu: 'Votre banque vous a rendu l’argent' }[e];
     let corps = '', pied = '';
     if (e === 'attente') {
@@ -99,7 +101,7 @@ const E = B.ecrans = {
       corps = `<p>${esc(t.journal.at(-1).note || 'Vous avez annulé avant le paiement.')} Rien n’a été payé.</p>`;
     } else {
       if (e === 'echec') corps = `<p>Le compte ${t.op} de ${qui} a atteint son plafond. ${qui} n’a rien reçu.</p><div class="or"><b style="font-size:20px">Vos ${mt} sont toujours à vous</b><span>Choisissez la suite.</span></div>${bouton('autreNumero', 'Envoyer à un autre numéro', 'p')}${bouton('rembourser', `Récupérer ${mt}`)}`;
-      else if (e === 'rembourse') corps = `<div class="or"><b style="font-size:20px">Vous récupérez ${mt}</b><span>${B.moyenDe(t).rendu}${t.moyen === 'carte' || t.moyen === 'apple' ? '' : `, à ${esc(t.courriel)}`}. Le délai exact sera fixé avec le prestataire de paiement.</span></div>`;
+      else if (e === 'rembourse') corps = `<div class="or"><b style="font-size:20px">Vous récupérez ${mt}</b><span>${B.moyenDe(t).rendu}${B.moyenDe(t) !== B.moyens.interac ? '' : `, à ${esc(t.courriel)}`}. Le délai exact sera fixé avec le prestataire de paiement.</span></div>`;
       else if (e === 'retard') corps = `<div class="or"><b>${t.op} tarde à confirmer</b><span>Votre argent n’est pas perdu. Vous n’avez rien à faire, nous suivons le dossier.</span></div>`;
       else if (e === 'conteste' || e === 'perdu') corps = `<div class="or"><b>${e === 'conteste' ? `Vous avez contesté ${mt}` : `${mt} vous ont été rendus`}</b><span>${qui} a déjà reçu ${recu} sur ${t.op}. ${e === 'conteste' ? 'Votre banque décidera de la suite. Écrivez-nous si c’est une erreur.' : 'Le dossier est fermé.'}</span></div>`;
       else if (e === 'recu') corps = `<div class="or"><span>Reçu sur ${t.op}</span><span class="gros">${recu}</span></div>`;
@@ -111,7 +113,7 @@ const E = B.ecrans = {
       if (e === 'retard') pied = `<div class="scene">${bouton('debloquer', 'Démo : l’opérateur confirme')}</div>`;
     }
     if (e === 'recu' || e === 'annule' || e === 'rembourse') pied = bouton('renvoyer', e === 'recu' ? `Renvoyer à ${qui}` : 'Faire un nouvel envoi', 'p', `data-v="${t.id}"`);
-    corps += `<section><h2>Détails</h2>${lignes([['Référence', t.id], ['Destinataire', `${esc(t.titulaire)}, ${B.pays[t.pays].nom}`], ['Compte', `${t.op}, ${R.ecrireNumero(t.numero, t.pays)}`], ['Vous payez', mt], ['Moyen de paiement', B.moyenDe(t).nom], ['Taux', R.ecrireTaux(t.taux, t.devise)], ['Montant reçu', recu]])}</section>`;
+    corps += `<section><h2>Détails</h2>${lignes([['Référence', t.id], ['Destinataire', `${esc(t.titulaire)}, ${B.pays[t.pays].nom}`], ['Compte', `${t.op}, ${R.ecrireNumero(t.numero, t.pays)}`], ['Montant envoyé', R.dollars(t.montant)], ['Frais', R.dollars(t.frais || 0)], ['Total payé', mt], ['Moyen de paiement', B.moyenDe(t).nom], ['Taux', R.ecrireTaux(t.taux, t.devise)], ['Montant reçu', recu]])}</section>`;
     if (e === 'recu') corps += bouton('copier', u.copie || 'Copier le reçu', 's');
     return haut('versTransferts', 'Suivi') + page(`<div role="status">${h1(titre)}</div>${corps}`, pied);
   },
@@ -123,8 +125,8 @@ const E = B.ecrans = {
   aide(u, D) {
     const q = [['Le numéro n’est pas le bon', 'Écrivez-nous tout de suite. Si le versement n’est pas encore parti, nous essayons de l’arrêter. S’il est parti, nous contactons l’opérateur, sans garantie de récupération.'],
       ['L’argent n’est pas arrivé', 'Ouvrez le suivi : il indique l’étape en cours. En cas d’échec, vous choisissez un autre numéro ou un remboursement.'],
-      ['Comment puis-je payer ?', 'Par carte bancaire, avec Apple Pay ou par Virement Interac. Dans cette démo, les trois sont simulés.'],
-      ['Comment gagnez-vous de l’argent ?', 'Notre marge est comprise dans le taux de change affiché avant chaque envoi. ByMBS n’ajoute rien à ce que vous payez.'],
+      ['Comment puis-je payer ?', 'Par Virement Interac, avec votre débit Interac dans Apple Pay, par Visa Débit ou par carte de crédit. Dans cette démo, tout est simulé.'],
+      ['Comment gagnez-vous de l’argent ?', `Avec une marge comprise dans le taux de change et des frais fixes : ${R.dollars(B.config.frais.interac)} par Virement Interac, ${R.dollars(B.config.frais.apple)} par les autres moyens. Le taux dépend du moyen de paiement. Tout est affiché avant de payer.`],
       ['Est-ce que je peux envoyer du vrai argent ?', 'Non. ByMBS est en préparation et cette version sert seulement à montrer le parcours.']];
     return `<div class="tete">${B.logo}ByMBS</div>` + page(`${h1('Une question ? Écrivez-nous ici')}<p class="soft">L’assistant répond tout de suite. Vous pouvez demander une personne à tout moment.</p>${bouton('chat', D.nonLu ? 'Lire la nouvelle réponse' : 'Ouvrir la discussion', 'p')}<div>${q.map(([a, b]) => `<details><summary>${a}</summary><p>${b}</p></details>`).join('')}</div>`);
   },

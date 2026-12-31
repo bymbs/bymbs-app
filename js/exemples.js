@@ -15,8 +15,8 @@ const LISTE = [
 ];
 const CHEMIN = { recu: ['controle', 'versement', 'recu'], retard: ['controle', 'versement', 'retard'], echec: ['controle', 'versement', 'echec'], rembourse: ['controle', 'versement', 'echec', 'rembourse'] };
 B.exemples = maintenant => LISTE.map(([h, client, pays, op, titulaire, montant, etat], i) => {
-  const a = maintenant - h * H, d = R.devis(montant, pays, B.config, a);
-  return { ...d, id: 'EX' + String(LISTE.length - i).padStart(3, '0'), client, op, titulaire, etat, moyen: ['carte', 'apple', 'interac'][i % 3], exemple: true, paye: a,
+  const a = maintenant - h * H, moyen = Object.keys(B.moyens)[i % 4], d = R.devis(montant, pays, B.config, a, moyen);
+  return { ...d, frais: B.config.frais[moyen], id: 'EX' + String(LISTE.length - i).padStart(3, '0'), client, op, titulaire, etat, exemple: true, paye: a,
     numero: (B.pays[pays].debut || '').padEnd(R.longueur(pays), '0'),
     journal: [{ etat: 'attente', a: a - 40e3 }, ...CHEMIN[etat].map((e, k) => ({ etat: e, a: a + k * 20e3 }))] };
 });
@@ -28,10 +28,10 @@ B.bilan = liste => {
   const termines = payes.filter(t => verse(t) || t.etat === 'echec' || t.etat === 'rembourse'), somme = (l, f) => l.reduce((s, t) => s + f(t), 0);
   const parPays = {};
   actifs.forEach(t => { parPays[t.pays] = (parPays[t.pays] || 0) + t.montant; });
-  return { envoye: somme(actifs, t => t.montant), marge: somme(actifs, t => R.margeEnDollars(t)), nombre: actifs.length,
+  return { envoye: somme(actifs, t => t.montant), marge: somme(actifs, t => R.margeEnDollars(t)), revenu: somme(actifs, t => R.revenu(t)), nombre: actifs.length,
     reussite: termines.length ? termines.filter(verse).length / termines.length : null,
     aTraiter: payes.filter(t => ['retard', 'echec', 'conteste'].includes(t.etat)),
-    conteste: somme(payes.filter(t => t.etat === 'conteste'), t => t.montant), perdu: somme(payes.filter(t => t.etat === 'perdu'), t => t.montant),
+    conteste: somme(payes.filter(t => t.etat === 'conteste'), t => R.total(t)), perdu: somme(payes.filter(t => t.etat === 'perdu'), t => R.total(t)),
     parPays: Object.entries(parPays).sort((a, b) => b[1] - a[1]) };
 };
 // Ce qui reste dans chaque réserve après les versements partis.

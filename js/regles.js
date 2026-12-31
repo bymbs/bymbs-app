@@ -8,15 +8,23 @@ B.regles = {
   tauxClient(marche, marge) { return Math.round(marche * (100 - marge)) / 100; },
 
   // Le devis fige le taux. Tout le reste de l'application lit le devis.
-  devis(montant, pays, reglages, maintenant) {
+  devis(montant, pays, reglages, maintenant, moyen = 'interac') {
     const devise = B.pays[pays].devise, marche = reglages.marche[devise];
-    const taux = this.tauxClient(marche, reglages.marge);
-    return { montant, pays, devise, marche, taux, recu: Math.floor(montant * taux + 1e-6),
+    const taux = this.tauxClient(marche, reglages.marges[moyen]);
+    return { montant, pays, moyen, devise, marche, taux, recu: Math.floor(montant * taux + 1e-6),
       expire: maintenant + C.dureeDevis };
   },
 
-  // Ce que ByMBS gagne sur l'envoi, en $, avant ses coûts.
+  // Autre moyen de paiement : la marge change, mais le taux du marché et l'heure limite restent bloqués.
+  changerMoyen(d, moyen, reglages) {
+    return { ...this.devis(d.montant, d.pays, { marges: reglages.marges, marche: { [d.devise]: d.marche } }, 0, moyen), expire: d.expire };
+  },
+
+  // Ce que la marge rapporte sur l'envoi, en $, sans les frais fixes et avant les coûts.
   margeEnDollars(t) { return t.montant - t.recu / t.marche; },
+  // Total payé par le client. Les transferts d'avant la nouvelle grille n'ont pas de frais.
+  total(t) { return Math.round((t.montant + (t.frais || 0)) * 100) / 100; },
+  revenu(t) { return this.margeEnDollars(t) + (t.frais || 0); },
 
   lireMontant(texte) {
     const t = String(texte).replace(/\s/g, '').replace(',', '.');
