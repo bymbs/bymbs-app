@@ -1,0 +1,45 @@
+// Réglages de ByMBS : pays, opérateurs, taux et limites.
+// C'est le premier fichier à ouvrir pour changer une valeur.
+var BYMBS = globalThis.BYMBS = globalThis.BYMBS || {};
+
+BYMBS.config = {
+  // true = tout est simulé, aucun argent ne bouge.
+  demo: true,
+  marge: 3,                    // en %, comprise dans le taux montré au client
+  // Taux du marché FICTIFS, pour 1 $ canadien.
+  marche: { XOF: 400, XAF: 400, GNF: 6200 },
+  montantMin: 10,
+  montantMax: 300,
+  dureeDevis: 15 * 60 * 1000,  // le taux reste bloqué 15 minutes
+  // Réserves FICTIVES déposées chez le partenaire de versement, par monnaie.
+  reserves: { XOF: 1500000, XAF: 1000000, GNF: 12000000 },
+  alerteReserve: 0.5           // alerte quand il reste moins de 50 %
+};
+
+BYMBS.monnaies = {
+  XOF: { nom: 'FCFA', long: 'Franc CFA, Afrique de l’Ouest' },
+  XAF: { nom: 'FCFA', long: 'Franc CFA, Afrique centrale' },
+  GNF: { nom: 'GNF', long: 'Franc guinéen' }
+};
+
+// groupes = façon d'écrire le numéro. ouvert = disponible au lancement.
+// Liste et opérateurs à confirmer par écrit avec les partenaires de versement.
+BYMBS.pays = {
+  BJ: { nom: 'Bénin', a: 'au Bénin', ind: '+229', groupes: [2, 2, 2, 2, 2], debut: '01', ops: ['MTN', 'Moov', 'Celtiis'], devise: 'XOF', region: 'ouest', ouvert: true },
+  CI: { nom: 'Côte d’Ivoire', a: 'en Côte d’Ivoire', ind: '+225', groupes: [2, 2, 2, 2, 2], ops: ['Wave', 'Orange Money', 'MTN', 'Moov'], devise: 'XOF', region: 'ouest', ouvert: true },
+  GN: { nom: 'Guinée', a: 'en Guinée', ind: '+224', groupes: [3, 2, 2, 2], ops: ['Orange Money', 'Areeba'], devise: 'GNF', region: 'ouest', ouvert: true },
+  SN: { nom: 'Sénégal', a: 'au Sénégal', ind: '+221', groupes: [2, 3, 2, 2], ops: ['Wave', 'Orange Money', 'Mixx'], devise: 'XOF', region: 'ouest', ouvert: true },
+  TG: { nom: 'Togo', a: 'au Togo', ind: '+228', groupes: [2, 2, 2, 2], ops: ['Mixx', 'Moov'], devise: 'XOF', region: 'ouest', ouvert: true },
+  BF: { nom: 'Burkina Faso', region: 'ouest' },
+  GW: { nom: 'Guinée-Bissau', region: 'ouest' },
+  ML: { nom: 'Mali', region: 'ouest' },
+  NE: { nom: 'Niger', region: 'ouest' },
+  CM: { nom: 'Cameroun', a: 'au Cameroun', ind: '+237', groupes: [1, 2, 2, 2, 2], ops: ['MTN', 'Orange Money'], devise: 'XAF', region: 'centre', ouvert: true },
+  CG: { nom: 'Congo-Brazzaville', a: 'au Congo-Brazzaville', ind: '+242', groupes: [2, 3, 4], ops: ['MTN', 'Airtel Money'], devise: 'XAF', region: 'centre', ouvert: true },
+  CF: { nom: 'Centrafrique', region: 'centre' },
+  GA: { nom: 'Gabon', region: 'centre' },
+  GQ: { nom: 'Guinée équatoriale', region: 'centre' },
+  TD: { nom: 'Tchad', region: 'centre' }
+};
+
+BYMBS.provinces = ['Alberta', 'Colombie-Britannique', 'Île-du-Prince-Édouard', 'Manitoba', 'Nouveau-Brunswick', 'Nouvelle-Écosse', 'Nunavut', 'Ontario', 'Québec', 'Saskatchewan', 'Terre-Neuve-et-Labrador', 'Territoires du Nord-Ouest', 'Yukon'];
