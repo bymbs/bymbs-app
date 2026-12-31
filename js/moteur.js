@@ -9,8 +9,8 @@ const noter = (t, etat, a, note) => { t.etat = etat; t.journal.push({ etat, a, .
 
 B.moteur = {
   EN_COURS: ['controle', 'versement', 'retard'],
-  creer({ id, devis, proche, courriel, scenario, moyen = 'interac' }, maintenant) {
-    const t = { id, montant: devis.montant, pays: devis.pays, devise: devis.devise, marche: devis.marche, taux: devis.taux,
+  creer({ id, devis, proche, courriel, scenario }, maintenant) {
+    const moyen = devis.moyen, t = { id, montant: devis.montant, frais: B.config.frais[moyen], pays: devis.pays, devise: devis.devise, marche: devis.marche, taux: devis.taux,
       recu: devis.recu, expire: devis.expire, op: proche.op, numero: proche.numero, titulaire: proche.titulaire, courriel, scenario, moyen, journal: [] };
     noter(t, 'attente', maintenant);
     return t;

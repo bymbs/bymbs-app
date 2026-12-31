@@ -2,7 +2,7 @@
 {
 const B = BYMBS, R = B.regles, M = B.moteur, S = B.donnees, C = B.config, racine = document.getElementById('racine');
 const CLE_UI = 'bymbs-demo-ecran';
-const depart = () => ({ ecran: 'envoyer', montant: '200', pays: 'BJ', op: '', numero: '', titulaire: '', scenario: 'normal', moyen: 'carte', refus: false, devis: null, tx: null, reprise: null, retour: 'aide',
+const depart = () => ({ ecran: 'envoyer', montant: '200', pays: 'BJ', op: '', numero: '', titulaire: '', scenario: 'normal', moyen: 'interac', refus: false, devis: null, tx: null, reprise: null, retour: 'aide',
   piece: false, selfie: false, brouillon: '', form: { prenom: '', nom: '', courriel: '', province: '', accord: false }, periode: 'semaine', filtre: 'tous', detail: null, reponse: '' });
 let u = depart();
 try { u = { ...u, ...JSON.parse(sessionStorage.getItem(CLE_UI)) }; } catch {}
@@ -15,7 +15,7 @@ B.txChat = (u, D) => D.transferts.find(t => t.id === u.tx) || D.transferts.at(-1
 
 function dessiner(neuf) {
   const D = S.get(), f = document.activeElement, id = !neuf && f && racine.contains(f) ? f.id : '', pos = id && f.selectionStart;
-  const reg = !neuf && enTableau() ? ['r-marge', 'r-cfa', 'r-gnf'].map(i => [i, $(i)?.value]) : [];
+  const reg = !neuf && enTableau() ? [...Object.keys(B.moyens).map(k => 'r-' + k), 'r-cfa', 'r-gnf'].map(i => [i, $(i)?.value]) : [];
   const zone = racine.querySelector('main'), haut = !neuf && zone ? zone.scrollTop : 0;
   if (enTableau()) { document.body.className = ''; racine.innerHTML = B.tableau(u, D, Date.now()); }
   else { document.body.className = 'app'; racine.innerHTML = B.app(u, D); complements(); }
@@ -32,9 +32,9 @@ const sortie = (k, html) => { const e = racine.querySelector(`[data-o=${k}]`); i
 // Parties mises à jour pendant la frappe, sans redessiner le champ.
 function complements() {
   if (u.ecran === 'envoyer') {
-    const m = R.lireMontant(u.montant), err = R.erreurMontant(m), d = R.devis(m >= 0 ? Math.min(m, 99999) : 0, u.pays, reglages(), Date.now());
+    const m = R.lireMontant(u.montant), err = R.erreurMontant(m), d = R.devis(m >= 0 ? Math.min(m, 99999) : 0, u.pays, reglages(), Date.now(), u.moyen);
     sortie('recu', err ? '–' : R.argent(d.recu, d.devise));
-    sortie('lignes', B.lignes([['Taux de change ByMBS', R.ecrireTaux(d.taux, d.devise)], ['Frais ajoutés par ByMBS', 'Aucun']]));
+    sortie('lignes', B.lignes([['Paiement', B.moyens[u.moyen].nom], ['Taux de change ByMBS', R.ecrireTaux(d.taux, d.devise)], ['Frais', R.dollars(C.frais[u.moyen])]]));
     $('err').textContent = err; $('err').hidden = !err; racine.querySelector('[data-o=suite]').disabled = !!err;
   }
   if (u.ecran === 'destinataire') {
@@ -54,9 +54,9 @@ function versRecap(info = '') {
   const D = S.get();
   if (!D.compte) return aller('inscription');
   if (!D.compte.identite) return aller('identite');
-  aller('recap', { devis: R.devis(R.lireMontant(u.montant), u.pays, reglages(), Date.now()), info });
+  aller('recap', { devis: R.devis(R.lireMontant(u.montant), u.pays, reglages(), Date.now(), u.moyen), info });
 }
-const devisPerime = () => !u.devis || Date.now() >= u.devis.expire;
+const devisPerime = () => !u.devis || Date.now() >= u.devis.expire || u.devis.moyen !== u.moyen;
 const agirSur = (id, f) => { S.changer(D => { const t = D.transferts.find(x => x.id === id); if (t) f(t, D); }); dessiner(); };
 const idTx = v => v || u.tx;
 
@@ -100,11 +100,14 @@ const actions = {
     if (r.statut === 'verifiee') { S.changer(D => { if (D.compte) D.compte.identite = true; }); if (u.ecran === 'identite') return versRecap(); }
     dessiner();
   },
-  choisirMoyen: v => { u.moyen = v; u.refus = false; if (v === 'interac' && u.scenario === 'refus') u.scenario = 'normal'; dessiner(); },
+  choisirMoyen: v => {
+    if (devisPerime()) { u.moyen = v; return versRecap('Le taux a été actualisé.'); }
+    u.devis = R.changerMoyen(u.devis, v, reglages()); u.moyen = v; u.refus = false; if (v === 'interac' && u.scenario === 'refus') u.scenario = 'normal'; dessiner();
+  },
   scenario: v => { u.scenario = v; dessiner(); },
   demander: async () => {
     if (devisPerime()) return versRecap('Le taux a été actualisé. Vérifiez le montant avant de payer.');
-    const t = M.creer({ id: 'BY' + Date.now().toString(36).slice(-6).toUpperCase(), devis: u.devis, proche: u, courriel: S.get().compte.courriel, scenario: u.scenario, moyen: u.moyen }, Date.now());
+    const t = M.creer({ id: 'BY' + Date.now().toString(36).slice(-6).toUpperCase(), devis: u.devis, proche: u, courriel: S.get().compte.courriel, scenario: u.scenario }, Date.now());
     const r = await B.paiement.demander(t);
     if (r.statut === 'refuse') { u.refus = true; u.scenario = 'normal'; return dessiner(true); }
     u.devis = null; t.refPaiement = r.reference; if (r.statut === 'paye') M.payer(t, Date.now());
@@ -123,7 +126,7 @@ const actions = {
   ouvrir: v => aller('suivi', { tx: v }),
   copier: async () => {
     const t = trouver(u.tx);
-    const texte = `DÉMONSTRATION, aucun argent envoyé\nReçu ByMBS ${t.id}\n${R.dollars(t.montant)} payés, ${R.argent(t.recu, t.devise)} reçus par ${t.titulaire}\n${t.op}, ${B.pays[t.pays].nom}\n${R.ecrireTaux(t.taux, t.devise)}`;
+    const texte = `DÉMONSTRATION, aucun argent envoyé\nReçu ByMBS ${t.id}\n${R.dollars(R.total(t))} payés, dont ${R.dollars(t.frais || 0)} de frais\n${R.argent(t.recu, t.devise)} reçus par ${t.titulaire}\n${t.op}, ${B.pays[t.pays].nom}\n${R.ecrireTaux(t.taux, t.devise)}`;
     try { await navigator.clipboard.writeText(texte); u.copie = 'Reçu copié'; } catch { u.copie = 'Copie refusée par le navigateur'; }
     dessiner();
   },
@@ -149,10 +152,10 @@ const formulaires = {
   dire: () => dire(u.brouillon),
   repondre: () => { const t = u.reponse.trim(); if (!t) return; u.reponse = ''; humain(t); dessiner(); },
   reglages: () => {
-    const n = i => Number($(i).value.replace(/\s/g, '').replace(',', '.')) || 0, marge = n('r-marge'), cfa = n('r-cfa'), gnf = n('r-gnf');
-    const ok = marge >= 0 && marge <= 20 && $('r-marge').value.trim() !== '' && cfa >= 100 && cfa <= 2000 && gnf >= 1000 && gnf <= 50000;
-    if (ok) S.changer(D => { D.reglages = { marge, marche: { XOF: cfa, XAF: cfa, GNF: gnf } }; });
-    u.reg = ok ? '' : 'Entrez une marge de 0 à 20 %, un taux FCFA de 100 à 2 000 et un taux GNF de 1 000 à 50 000.'; u.regKo = !ok; dessiner();
+    const n = i => Number($(i).value.replace(/\s/g, '').replace(',', '.')) || 0, marges = Object.fromEntries(Object.keys(B.moyens).map(k => [k, n('r-' + k)])), cfa = n('r-cfa'), gnf = n('r-gnf');
+    const ok = Object.entries(marges).every(([k, m]) => m >= 0 && m <= 20 && $('r-' + k).value.trim() !== '') && cfa >= 100 && cfa <= 2000 && gnf >= 1000 && gnf <= 50000;
+    if (ok) S.changer(D => { D.reglages = { marges, marche: { XOF: cfa, XAF: cfa, GNF: gnf } }; });
+    u.reg = ok ? '' : 'Entrez des marges de 0 à 20 %, un taux FCFA de 100 à 2 000 et un taux GNF de 1 000 à 50 000.'; u.regKo = !ok; dessiner();
   }
 };
 const saisies = {

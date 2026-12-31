@@ -12,13 +12,14 @@ B.aide = {
     const q = question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const suivi = { lien: 'Voir le transfert', vers: 'suivi' }, parler = { lien: 'Parler à une personne', vers: 'personne' };
     const dit = (texte, plus) => ({ texte, ...plus });
-    const qui = t && B.prenom(t.titulaire), mt = t && R.dollars(t.montant), recu = t && R.argent(t.recu, t.devise), e = t && t.etat, arrive = ['recu', 'conteste', 'perdu'].includes(e);
+    const qui = t && B.prenom(t.titulaire), mt = t && R.dollars(R.total(t)), recu = t && R.argent(t.recu, t.devise), e = t && t.etat, arrive = ['recu', 'conteste', 'perdu'].includes(e);
     if (/code|secret|\bpin\b|mot de passe/.test(q)) return dit('Ne partagez jamais votre code secret, même avec nous. Si quelqu’un vous le demande, c’est une fraude.', parler);
-    if (/\bcarte\b|\binterac\b|apple|comment payer/.test(q) && !/rembours|frais|taux/.test(q)) return dit('Vous pouvez payer par carte bancaire, avec Apple Pay ou par Virement Interac. N’écrivez jamais votre numéro de carte dans cette discussion.', parler);
+    if (/\bcarte\b|\binterac\b|apple|comment payer/.test(q) && !/rembours|frais|taux/.test(q)) return dit('Vous pouvez payer par Virement Interac, avec votre débit Interac dans Apple Pay, par Visa Débit ou par carte de crédit. Les deux options Interac sont les moins chères. N’écrivez jamais votre numéro de carte dans cette discussion.', parler);
     if (/personne|humain|agent|conseiller|quelqu/.test(q)) return 'personne';
     if (/frais|taux|marge|cout/.test(q)) {
-      const k = t ? t.pays : pays, d = R.devis(200, k, reglages, 0);
-      return dit(`Aujourd’hui, notre taux est de ${R.ecrireTaux(d.taux, d.devise)} ${B.pays[k].a}. Notre marge est comprise dans ce taux et ByMBS n’ajoute rien. Pour 200${NB}$, votre proche reçoit ${R.argent(d.recu, d.devise)}. Ce taux est fictif.`);
+      const k = t ? t.pays : pays;
+      const l = Object.entries(B.moyens).map(([m, x]) => { const d = R.devis(200, k, reglages, 0, m); return `${x.nom} : ${R.ecrireTaux(d.taux, d.devise)}, frais de ${R.dollars(B.config.frais[m])}, votre proche reçoit ${R.argent(d.recu, d.devise)}.`; });
+      return dit(`Pour 200${NB}$ envoyés ${B.pays[k].a} aujourd’hui :\n${l.join('\n')}\nNotre marge est comprise dans le taux et les frais s’ajoutent au montant envoyé. Ces taux sont fictifs.`);
     }
     if (!t) {
       if (/temps|delai|minute|instant|quand|vite|combien de/.test(q)) return dit('L’objectif est une arrivée en moins d’une minute après votre paiement. Si une vérification ou l’opérateur prend plus de temps, nous vous prévenons.');
