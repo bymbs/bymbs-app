@@ -48,13 +48,27 @@ test('après 15 minutes, le paiement est refusé et rien n’est versé', () => 
   const t = creer(); assert.equal(M.payer(t, 15 * 60e3), false); assert.equal(t.etat, 'annule');
 });
 test('assistant : une réponse pour chaque état', () => {
-  for (const etat of ['attente', 'annule', 'controle', 'versement', 'retard', 'recu', 'echec', 'rembourse'])
+  for (const etat of ['attente', 'annule', 'controle', 'versement', 'retard', 'recu', 'echec', 'rembourse', 'conteste', 'perdu'])
     for (const q of [...B.aide.RACCOURCIS, 'quels sont les frais ?', 'zzz']) {
       const r = B.aide.repondre(q, { ...creer(), etat }, 'BJ', B.config);
       if (r !== 'personne') assert.ok(r.texte && !/undefined|NaN/.test(r.texte), etat + q);
     }
   assert.equal(B.aide.repondre('Parler à une personne', null, 'BJ', B.config), 'personne');
   assert.match(B.aide.repondre('Une personne me demande mon code secret', null, 'BJ', B.config).texte, /fraude/);
+});
+test('carte et Apple Pay payés tout de suite, refus sans débit, Interac en attente', async () => {
+  assert.deepEqual(Object.keys(B.moyens), ['carte', 'apple', 'interac']);
+  const statut = async (moyen, scenario) => (await B.paiement.demander({ id: 'T', moyen, scenario })).statut;
+  assert.equal(await statut('carte', 'normal'), 'paye'); assert.equal(await statut('apple', 'echec'), 'paye');
+  assert.equal(await statut('carte', 'refus'), 'refuse'); assert.equal(await statut('interac', 'normal'), 'attente');
+});
+test('contestation : seulement après réception et par carte, et la perte est comptée', () => {
+  const t = creer(); t.moyen = 'carte'; assert.equal(M.contester(t, 0), false);
+  M.payer(t, 1); M.avancer(t, 9e5); assert.ok(M.contester(t, 1e6)); assert.equal(M.rembourser(t, 1e6), false);
+  let b = B.bilan([t]); assert.equal(b.marge, 0); assert.equal(b.conteste, 200); assert.equal(b.aTraiter.length, 1); assert.equal(b.reussite, 1);
+  assert.ok(M.trancher(t, true, 2e6)); assert.equal(t.etat, 'recu');
+  M.contester(t, 3e6); assert.ok(M.trancher(t, false, 4e6)); assert.equal(t.etat, 'perdu'); b = B.bilan([t]); assert.equal(b.perdu, 200); assert.equal(b.conteste, 0);
+  const i = creer(); M.payer(i, 0); M.avancer(i, 9e5); assert.equal(i.etat, 'recu'); assert.equal(M.contester(i, 1e6), false);
 });
 test('tableau de bord : les remboursements ne comptent pas dans la marge', () => {
   const ex = B.exemples(1e12), b = B.bilan(ex);

@@ -16,25 +16,27 @@ const LISTE = [
 const CHEMIN = { recu: ['controle', 'versement', 'recu'], retard: ['controle', 'versement', 'retard'], echec: ['controle', 'versement', 'echec'], rembourse: ['controle', 'versement', 'echec', 'rembourse'] };
 B.exemples = maintenant => LISTE.map(([h, client, pays, op, titulaire, montant, etat], i) => {
   const a = maintenant - h * H, d = R.devis(montant, pays, B.config, a);
-  return { ...d, id: 'EX' + String(LISTE.length - i).padStart(3, '0'), client, op, titulaire, etat, exemple: true, paye: a,
+  return { ...d, id: 'EX' + String(LISTE.length - i).padStart(3, '0'), client, op, titulaire, etat, moyen: ['carte', 'apple', 'interac'][i % 3], exemple: true, paye: a,
     numero: (B.pays[pays].debut || '').padEnd(R.longueur(pays), '0'),
     journal: [{ etat: 'attente', a: a - 40e3 }, ...CHEMIN[etat].map((e, k) => ({ etat: e, a: a + k * 20e3 }))] };
 });
 
 // Chiffres du tableau de bord, à partir d'une liste de transferts.
 B.bilan = liste => {
-  const payes = liste.filter(t => t.paye), actifs = payes.filter(t => t.etat !== 'rembourse' && t.etat !== 'echec');
-  const termines = payes.filter(t => ['recu', 'echec', 'rembourse'].includes(t.etat)), somme = (l, f) => l.reduce((s, t) => s + f(t), 0);
+  const payes = liste.filter(t => t.paye), actifs = payes.filter(t => !['rembourse', 'echec', 'conteste', 'perdu'].includes(t.etat));
+  const verse = t => ['recu', 'conteste', 'perdu'].includes(t.etat);
+  const termines = payes.filter(t => verse(t) || t.etat === 'echec' || t.etat === 'rembourse'), somme = (l, f) => l.reduce((s, t) => s + f(t), 0);
   const parPays = {};
   actifs.forEach(t => { parPays[t.pays] = (parPays[t.pays] || 0) + t.montant; });
   return { envoye: somme(actifs, t => t.montant), marge: somme(actifs, t => R.margeEnDollars(t)), nombre: actifs.length,
-    reussite: termines.length ? termines.filter(t => t.etat === 'recu').length / termines.length : null,
-    aTraiter: payes.filter(t => t.etat === 'retard' || t.etat === 'echec'),
+    reussite: termines.length ? termines.filter(verse).length / termines.length : null,
+    aTraiter: payes.filter(t => ['retard', 'echec', 'conteste'].includes(t.etat)),
+    conteste: somme(payes.filter(t => t.etat === 'conteste'), t => t.montant), perdu: somme(payes.filter(t => t.etat === 'perdu'), t => t.montant),
     parPays: Object.entries(parPays).sort((a, b) => b[1] - a[1]) };
 };
 // Ce qui reste dans chaque réserve après les versements partis.
 B.reserves = liste => Object.entries(B.config.reserves).map(([devise, depart]) => {
-  const sorti = liste.filter(t => t.devise === devise && ['versement', 'retard', 'recu'].includes(t.etat)).reduce((s, t) => s + t.recu, 0);
+  const sorti = liste.filter(t => t.devise === devise && ['versement', 'retard', 'recu', 'conteste', 'perdu'].includes(t.etat)).reduce((s, t) => s + t.recu, 0);
   const reste = Math.max(0, depart - sorti);
   return { devise, depart, reste, part: reste / depart, alerte: reste / depart < B.config.alerteReserve };
 });

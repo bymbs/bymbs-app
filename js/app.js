@@ -2,7 +2,7 @@
 {
 const B = BYMBS, R = B.regles, M = B.moteur, S = B.donnees, C = B.config, racine = document.getElementById('racine');
 const CLE_UI = 'bymbs-demo-ecran';
-const depart = () => ({ ecran: 'envoyer', montant: '200', pays: 'BJ', op: '', numero: '', titulaire: '', scenario: 'normal', devis: null, tx: null, reprise: null, retour: 'aide',
+const depart = () => ({ ecran: 'envoyer', montant: '200', pays: 'BJ', op: '', numero: '', titulaire: '', scenario: 'normal', moyen: 'carte', refus: false, devis: null, tx: null, reprise: null, retour: 'aide',
   piece: false, selfie: false, brouillon: '', form: { prenom: '', nom: '', courriel: '', province: '', accord: false }, periode: 'semaine', filtre: 'tous', detail: null, reponse: '' });
 let u = depart();
 try { u = { ...u, ...JSON.parse(sessionStorage.getItem(CLE_UI)) }; } catch {}
@@ -26,7 +26,7 @@ function dessiner(neuf) {
   garder();
 }
 const garder = () => { try { sessionStorage.setItem(CLE_UI, JSON.stringify(u)); } catch {} };
-const aller = (ecran, plus) => { Object.assign(u, { info: '', copie: '', sur: false }, plus, { ecran }); if (ecran === 'chat' && S.get().nonLu) S.changer(D => { D.nonLu = 0; }); dessiner(true); };
+const aller = (ecran, plus) => { Object.assign(u, { info: '', copie: '', sur: false, refus: false }, plus, { ecran }); if (ecran === 'chat' && S.get().nonLu) S.changer(D => { D.nonLu = 0; }); dessiner(true); };
 const sortie = (k, html) => { const e = racine.querySelector(`[data-o=${k}]`); if (e) e.innerHTML = html; };
 
 // Parties mises à jour pendant la frappe, sans redessiner le champ.
@@ -100,17 +100,23 @@ const actions = {
     if (r.statut === 'verifiee') { S.changer(D => { if (D.compte) D.compte.identite = true; }); if (u.ecran === 'identite') return versRecap(); }
     dessiner();
   },
+  choisirMoyen: v => { u.moyen = v; u.refus = false; if (v === 'interac' && u.scenario === 'refus') u.scenario = 'normal'; dessiner(); },
   scenario: v => { u.scenario = v; dessiner(); },
   demander: async () => {
     if (devisPerime()) return versRecap('Le taux a été actualisé. Vérifiez le montant avant de payer.');
-    const t = M.creer({ id: 'BY' + Date.now().toString(36).slice(-6).toUpperCase(), devis: u.devis, proche: u, courriel: S.get().compte.courriel, scenario: u.scenario }, Date.now());
-    u.devis = null; t.refPaiement = (await B.paiement.demander(t)).reference;
+    const t = M.creer({ id: 'BY' + Date.now().toString(36).slice(-6).toUpperCase(), devis: u.devis, proche: u, courriel: S.get().compte.courriel, scenario: u.scenario, moyen: u.moyen }, Date.now());
+    const r = await B.paiement.demander(t);
+    if (r.statut === 'refuse') { u.refus = true; u.scenario = 'normal'; return dessiner(true); }
+    u.devis = null; t.refPaiement = r.reference; if (r.statut === 'paye') M.payer(t, Date.now());
     S.changer(D => { D.transferts.push(t); }); aller('suivi', { tx: t.id, scenario: 'normal' });
   },
   payer: v => agirSur(idTx(v), t => M.payer(t, Date.now())),
   annuler: v => agirSur(idTx(v), t => M.annuler(t, Date.now())),
   debloquer: v => agirSur(idTx(v), t => M.debloquer(t, Date.now())),
   echouer: v => agirSur(idTx(v), t => M.echouer(t, Date.now())),
+  contester: v => agirSur(idTx(v), t => M.contester(t, Date.now())),
+  contestationGagnee: v => agirSur(idTx(v), t => M.trancher(t, true, Date.now())),
+  contestationPerdue: v => agirSur(idTx(v), t => M.trancher(t, false, Date.now())),
   rembourser: async v => { const t = trouver(idTx(v)); if (!t) return; const r = await B.paiement.rembourser(t); agirSur(t.id, x => { if (M.rembourser(x, Date.now())) x.refRemboursement = r.reference; }); },
   autreNumero: () => { const t = trouver(u.tx); if (t) aller('destinataire', { reprise: t.id, pays: t.pays, op: '', numero: '', titulaire: '' }); },
   renvoyer: v => { const t = trouver(v); if (t) aller('envoyer', { montant: String(t.montant).replace('.', ','), pays: t.pays, op: t.op, numero: t.numero, titulaire: t.titulaire, reprise: null }); },

@@ -12,8 +12,9 @@ B.aide = {
     const q = question.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const suivi = { lien: 'Voir le transfert', vers: 'suivi' }, parler = { lien: 'Parler à une personne', vers: 'personne' };
     const dit = (texte, plus) => ({ texte, ...plus });
-    const qui = t && B.prenom(t.titulaire), mt = t && R.dollars(t.montant), recu = t && R.argent(t.recu, t.devise), e = t && t.etat;
+    const qui = t && B.prenom(t.titulaire), mt = t && R.dollars(t.montant), recu = t && R.argent(t.recu, t.devise), e = t && t.etat, arrive = ['recu', 'conteste', 'perdu'].includes(e);
     if (/code|secret|\bpin\b|mot de passe/.test(q)) return dit('Ne partagez jamais votre code secret, même avec nous. Si quelqu’un vous le demande, c’est une fraude.', parler);
+    if (/\bcarte\b|\binterac\b|apple|comment payer/.test(q) && !/rembours|frais|taux/.test(q)) return dit('Vous pouvez payer par carte bancaire, avec Apple Pay ou par Virement Interac. N’écrivez jamais votre numéro de carte dans cette discussion.', parler);
     if (/personne|humain|agent|conseiller|quelqu/.test(q)) return 'personne';
     if (/frais|taux|marge|cout/.test(q)) {
       const k = t ? t.pays : pays, d = R.devis(200, k, reglages, 0);
@@ -27,7 +28,7 @@ B.aide = {
     }
     if (/numero|trompe|erreur/.test(q)) {
       if (e === 'attente') return dit('Vous n’avez pas encore payé. Annulez cette demande et recommencez avec le bon numéro.', suivi);
-      if (e === 'recu') return dit(`L’argent est déjà arrivé. Une personne peut contacter ${t.op}, mais la récupération n’est pas garantie.`, parler);
+      if (arrive) return dit(`L’argent est déjà arrivé. Une personne peut contacter ${t.op}, mais la récupération n’est pas garantie.`, parler);
       if (e === 'echec') return dit('Le versement n’est pas passé. Vous pouvez choisir un autre numéro.', suivi);
       if (e === 'rembourse' || e === 'annule') return dit('Ce transfert est déjà arrêté. Vous pouvez en faire un nouveau.', suivi);
       return dit(`Le versement est en route vers ${t.op}. Une personne doit vérifier s’il peut encore être arrêté.`, parler);
@@ -35,7 +36,9 @@ B.aide = {
     if (/rembours|annul/.test(q)) {
       if (e === 'attente') return dit('Vous n’avez pas encore payé. Vous pouvez annuler la demande depuis le suivi.', suivi);
       if (e === 'annule') return dit('Ce transfert a été annulé avant le paiement. Il n’y a rien à rembourser.', suivi);
-      if (e === 'rembourse') return dit(`Votre remboursement de ${mt} est lancé. Vous le recevrez par Interac.`, suivi);
+      if (e === 'rembourse') return dit(`Votre remboursement de ${mt} est lancé. ${B.moyenDe(t).rendu}.`, suivi);
+      if (e === 'conteste') return dit('Votre banque examine votre contestation. Nous ne pouvons pas rembourser le même paiement en même temps.', parler);
+      if (e === 'perdu') return dit(`Votre banque vous a déjà rendu ${mt}.`, suivi);
       if (e === 'recu') return dit(`${qui} a déjà reçu l’argent. Une personne peut étudier votre demande.`, parler);
       if (e === 'echec') return dit(`Oui. Le versement n’est pas passé, vous pouvez récupérer ${mt}.`, suivi);
       return dit(`Le versement est en cours. S’il échoue, vous récupérez ${mt} en entier.`, suivi);
@@ -48,6 +51,8 @@ B.aide = {
       retard: `${t.op} tarde à confirmer le versement. Votre argent n’est pas perdu et nous suivons le dossier.`,
       recu: `${qui} a reçu ${recu} sur ${t.op}.`,
       echec: `Le versement n’est pas passé. ${qui} n’a rien reçu et vos ${mt} sont toujours à vous.`,
+      conteste: `${qui} a reçu ${recu}. Votre banque examine la contestation du paiement de ${mt}.`,
+      perdu: `${qui} a reçu ${recu}. Votre banque vous a rendu ${mt}.`,
       rembourse: `Le versement n’est pas passé. Votre remboursement de ${mt} est lancé.`
     }[e], suivi);
     return dit('Je ne suis pas sûr de comprendre. Une personne peut vous aider.', parler);
